@@ -1,0 +1,12 @@
+src/bin/
+src/obj/
+tests/bin/
+tests/obj/
+builds/
+deletion/
+Deletion/
+**/__pycache__/
+_MEI*/
+settings.json
+Music/
+Video/
