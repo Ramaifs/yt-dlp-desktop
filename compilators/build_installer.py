@@ -1,3 +1,4 @@
+"""Compile the offline component installer from the verified portable payload."""
 import argparse
 import hashlib
 import json
@@ -60,7 +61,7 @@ def main():
             uninstall.append(f'RMDir "$INSTDIR\\{nsis_path(directory)}"')
         (GENERATED / f"install-{name}.nsh").write_text("\n".join(install) + "\n", "utf-8")
         (GENERATED / f"uninstall-{name}.nsh").write_text("\n".join(uninstall) + "\n", "utf-8")
-    installer = ROOT / f"builds/yt-dlp-desktop-Setup-{version}-x64.exe"
+    installer = ROOT / "builds/yt-dlp-desktop-Setup-x64.exe"
     subprocess.run([args.makensis, "/INPUTCHARSET", "UTF8", "/WX", f"/DVERSION={version}",
                     f"/DINSTALLER={installer}", f"/DINCLUDES={GENERATED}", str(ROOT / "installer/setup.nsi")], check=True)
     print(installer)

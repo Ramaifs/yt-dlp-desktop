@@ -23,7 +23,7 @@ public static class ToolUpdater
     public static async Task Update(string toolsDirectory, CancellationToken cancellation)
     {
         using var http = new HttpClient { Timeout = TimeSpan.FromMinutes(3) };
-        http.DefaultRequestHeaders.UserAgent.ParseAdd("yt-dlp-desktop/1.3.1");
+        http.DefaultRequestHeaders.UserAgent.ParseAdd("yt-dlp-desktop/1.5.0");
         using var release = await http.GetAsync("https://github.com/yt-dlp/yt-dlp/releases/latest", HttpCompletionOption.ResponseHeadersRead, cancellation);
         release.EnsureSuccessStatusCode();
         var version = release.RequestMessage!.RequestUri!.Segments.Last().Trim('/');
