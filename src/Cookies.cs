@@ -64,7 +64,7 @@ public sealed class CookieLease : IDisposable
         if (source.File.Length > 0)
         {
             var normalized = Cookies.Normalize(System.IO.File.ReadAllText(source.File));
-            temporary = Path.Combine(Path.GetTempPath(), "mediaharbor-" + Guid.NewGuid().ToString("N") + ".txt");
+            temporary = Path.Combine(Path.GetTempPath(), "yt-dlp-desktop-" + Guid.NewGuid().ToString("N") + ".txt");
             try { System.IO.File.WriteAllText(temporary, normalized); }
             catch { Dispose(); throw; }
             Arguments.AddRange(["--cookies", temporary]);

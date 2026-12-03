@@ -5,13 +5,8 @@
     <UseWPF>true</UseWPF>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
-    <AssemblyName>yt-dlp-desktop</AssemblyName>
+    <AssemblyName>YtDlpDesktop</AssemblyName>
     <RootNamespace>YtDlpDesktop</RootNamespace>
-    <Title>yt-dlp Desktop</Title>
-    <AssemblyTitle>yt-dlp Desktop</AssemblyTitle>
-    <Product>yt-dlp Desktop</Product>
-    <ApplicationIcon>Assets/App.ico</ApplicationIcon>
-    <Version>1.5.0</Version>
+    <Version>1.3.1</Version>
   </PropertyGroup>
-  <ItemGroup><Resource Include="Assets/App.ico" /></ItemGroup>
 </Project>

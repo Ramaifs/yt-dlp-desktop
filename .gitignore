@@ -10,9 +10,3 @@ _MEI*/
 settings.json
 Music/
 Video/
-graphify-out/cache/
-graphify-out/.graphify_*
-graphify-out/manifest.json
-
-AppData/
-UserOutput/

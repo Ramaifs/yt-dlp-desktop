@@ -130,8 +130,6 @@ public sealed class PlaylistWindow : Window
         {
             do { status.Text = $"Загрузка списка… Получено {entries.Count} треков"; more = await loadNext(operation.Token); }
             while (entire && more && !operation.IsCancellationRequested);
-            if (entire && !operation.IsCancellationRequested)
-                foreach (var entry in entries) entry.Selected = true;
         }
         catch (OperationCanceledException) { }
         catch (Exception error) { MessageBox.Show(this, error.Message, "Плейлист"); }

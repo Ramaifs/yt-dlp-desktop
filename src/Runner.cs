@@ -16,8 +16,6 @@ public static class Runner
             WorkingDirectory = directory, UseShellExecute = false, CreateNoWindow = true,
             RedirectStandardOutput = true, RedirectStandardError = true,
             StandardOutputEncoding = Encoding.UTF8, StandardErrorEncoding = Encoding.UTF8 };
-        start.Environment["PYTHONIOENCODING"] = "utf-8";
-        start.Environment["PYTHONUTF8"] = "1";
         foreach (var argument in arguments) start.ArgumentList.Add(argument);
         using var process = new Process { StartInfo = start };
         process.Start();
@@ -51,13 +49,13 @@ public static class Diagnostics
     {
         var value = error.ToLowerInvariant();
         if (value.Contains("not a bot") || value.Contains("sign in") || value.Contains("login required"))
-            return "Сайт требует входа или проверки.\nОткрываем исходную ссылку в браузере и проходим проверку сайта.\nВ приложении открываем «Помощь» и инструкцию «Запрашиваются cookies».\nДля профиля браузера открываем «Настройки», нажимаем «Найти профили» и выбираем нужный профиль.\nДля файла экспортируем cookies конечного сайта по инструкции и нажимаем «Выбрать cookies.txt» в настройках.\nВозвращаемся в «Загрузка» и нажимаем «Получить информацию».\nДля задания с ошибкой нажимаем «Повторить с текущими cookies» в разделе «Очередь».";
+            return "YouTube требует входа или проверки. Откройте ссылку в браузере, пройдите проверку, выберите cookies и вручную повторите запрос. Если проверка повторяется, попробуйте другой профиль или свежий cookies.txt.";
         if (value.Contains("cookie") || value.Contains("dpapi"))
-            return "Не удалось прочитать cookies.\nПри занятой базе полностью закрываем браузер и повторяем запрос.\nОткрываем «Помощь» и инструкцию «Запрашиваются cookies».\nВ настройках выбираем другой профиль браузера или подключаем cookies.txt по инструкции экспорта.\nПосле выбора повторяем предпросмотр или нажимаем «Повторить с текущими cookies» в очереди.";
+            return "Не удалось прочитать cookies. Закройте браузер и повторите запрос, выберите другой профиль или cookies.txt.";
         if (value.Contains("deno") || value.Contains("ejs") || value.Contains("challenge") || value.Contains("javascript"))
-            return "Проверяем Deno в разделе «Настройки».\nОбновляем yt-dlp или распаковываем полный ZIP со скриптами EJS.";
+            return "Проверьте Deno в разделе «Утилиты». Обновите yt-dlp или распакуйте новый полный ZIP со скриптами EJS.";
         if (value.Contains("network") || value.Contains("timed out") || value.Contains("resolve") || value.Contains("connection"))
-            return "Ошибка сети.\nПроверяем доступность сайта.\nПовторяем запрос.";
+            return "Ошибка сети. Проверьте доступность сайта и повторите запрос.";
         return "Операция завершилась с ошибкой. Подробности доступны в журнале. Можно повторить запрос или запустить пресет напрямую.";
     }
 }
