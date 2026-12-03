@@ -7,7 +7,6 @@
   <DrawingImage x:Key="AppLogo">
     <DrawingImage.Drawing>
       <DrawingGroup>
-        <GeometryDrawing Brush="{DynamicResource AccentSoft}" Geometry="M180,0 H844 Q1024,0 1024,180 V844 Q1024,1024 844,1024 H180 Q0,1024 0,844 V180 Q0,0 180,0Z"/>
         <DrawingGroup>
           <DrawingGroup.Transform><TransformGroup><ScaleTransform ScaleX="0.75" ScaleY="0.75"/><TranslateTransform X="128" Y="134"/></TransformGroup></DrawingGroup.Transform>
           <GeometryDrawing Brush="#36AD6A" Geometry="M463.735467 975.735467l-161.518934-161.518934A17.066667 17.066667 0 0 1 314.2656 785.066667h395.4688a17.066667 17.066667 0 0 1 12.0832 29.149866l-161.553067 161.518934a68.266667 68.266667 0 0 1-96.529066 0z"/>
@@ -69,7 +68,7 @@
         <ToggleButton x:Name="Toggle" Focusable="False" IsChecked="{Binding IsDropDownOpen, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}">
           <ToggleButton.Template><ControlTemplate TargetType="ToggleButton"><Border Background="{DynamicResource Surface}" BorderBrush="{Binding BorderBrush, RelativeSource={RelativeSource AncestorType=ComboBox}}" BorderThickness="1" CornerRadius="8"/></ControlTemplate></ToggleButton.Template>
         </ToggleButton>
-        <ContentPresenter Margin="12,9,32,9" IsHitTestVisible="False" Content="{TemplateBinding SelectionBoxItem}" ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}" VerticalAlignment="Center"/>
+        <ContentPresenter Margin="12,9,32,9" IsHitTestVisible="False" Content="{TemplateBinding SelectedItem}" ContentTemplate="{TemplateBinding ItemTemplate}" VerticalAlignment="Center"/>
         <TextBlock Text="⌄" Foreground="{DynamicResource Muted}" HorizontalAlignment="Right" Margin="0,0,12,3" VerticalAlignment="Center" IsHitTestVisible="False"/>
         <Popup x:Name="PART_Popup" IsOpen="{TemplateBinding IsDropDownOpen}" Placement="Bottom" AllowsTransparency="True" Focusable="False" PopupAnimation="Fade">
           <Border Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="8" Padding="4" MinWidth="{Binding ActualWidth, RelativeSource={RelativeSource TemplatedParent}}" MaxHeight="320">
@@ -108,7 +107,7 @@
           <Grid Margin="24,0"><Grid.ColumnDefinitions><ColumnDefinition Width="175"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
             <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
               <Image Source="{StaticResource AppLogo}" Width="34" Height="34" Margin="0,0,10,0"/>
-              <StackPanel VerticalAlignment="Center"><TextBlock Text="yt-dlp Desktop" FontSize="17" FontWeight="Bold" Foreground="{DynamicResource Ink}"/><TextBlock Text="1.3.1" FontSize="11" Foreground="{DynamicResource Muted}"/></StackPanel>
+              <StackPanel VerticalAlignment="Center"><TextBlock Text="yt-dlp Desktop" FontSize="17" FontWeight="Bold" Foreground="{DynamicResource Ink}"/><TextBlock Text="1.5.0" FontSize="11" Foreground="{DynamicResource Muted}"/></StackPanel>
             </StackPanel>
             <TabPanel Grid.Column="1" IsItemsHost="True" VerticalAlignment="Center" HorizontalAlignment="Right"/>
           </Grid>

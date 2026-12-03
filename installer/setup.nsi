@@ -9,10 +9,10 @@ SetCompressor /SOLID zlib
 !include "Sections.nsh"
 Var Isolated
 
-!define UNINSTALL_KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\YtDlpDesktop"
+!define UNINSTALL_KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\yt-dlp-desktop"
 Name "yt-dlp Desktop"
 OutFile "${INSTALLER}"
-InstallDir "$LOCALAPPDATA\Programs\YtDlpDesktop"
+InstallDir "$LOCALAPPDATA\Programs\yt-dlp-desktop"
 InstallDirRegKey HKCU "${UNINSTALL_KEY}" "InstallLocation"
 VIProductVersion "${VERSION}.0"
 VIAddVersionKey /LANG=1049 "ProductName" "yt-dlp Desktop"
@@ -22,15 +22,17 @@ VIAddVersionKey /LANG=1049 "ProductVersion" "${VERSION}"
 VIAddVersionKey /LANG=1049 "LegalCopyright" "yt-dlp Desktop contributors"
 
 !define MUI_ABORTWARNING
+!define MUI_ICON "..\src\Assets\App.ico"
+!define MUI_UNICON "..\src\Assets\App.ico"
 !define MUI_WELCOMEPAGE_TITLE "Установка yt-dlp Desktop"
-!define MUI_WELCOMEPAGE_TEXT "Выберите папку и нужные компоненты.$\r$\n$\r$\nВсе компоненты включены в этот установщик и будут распакованы локально. Подключение к Интернету для установки не требуется."
-!define MUI_COMPONENTSPAGE_TEXT_TOP "Выберите, какие компоненты распаковать из установщика. Для полной работы рекомендуются все три утилиты."
+!define MUI_WELCOMEPAGE_TEXT "Выбираем папку установки.$\r$\nОтмечаем нужные компоненты.$\r$\nВсе компоненты включены в установщик.$\r$\nПодключение к Интернету для установки не требуется."
+!define MUI_COMPONENTSPAGE_TEXT_TOP "Выбираем компоненты для установки.$\r$\nДля полной работы оставляем все три утилиты."
 !define MUI_COMPONENTSPAGE_SMALLDESC
 !insertmacro MUI_PAGE_WELCOME
 !insertmacro MUI_PAGE_COMPONENTS
 !insertmacro MUI_PAGE_DIRECTORY
 !insertmacro MUI_PAGE_INSTFILES
-!define MUI_FINISHPAGE_RUN "$INSTDIR\YtDlpDesktop.exe"
+!define MUI_FINISHPAGE_RUN "$INSTDIR\yt-dlp-desktop.exe"
 !define MUI_FINISHPAGE_RUN_NOTCHECKED
 !insertmacro MUI_PAGE_FINISH
 !insertmacro MUI_UNPAGE_CONFIRM
@@ -41,6 +43,9 @@ Section "Приложение и среда .NET" SEC_APP
     SectionIn RO
     SetOverwrite on
     !include "${INCLUDES}\install-app.nsh"
+    CreateDirectory "$INSTDIR\AppData"
+    CreateDirectory "$INSTDIR\UserOutput\Music"
+    CreateDirectory "$INSTDIR\UserOutput\Video"
     WriteINIStr "$INSTDIR\installed-components.ini" "Components" "app" "1"
     WriteINIStr "$INSTDIR\installed-components.ini" "Install" "Isolated" "$Isolated"
 SectionEnd
@@ -67,11 +72,11 @@ Section "-Регистрация"
         Goto registration_done
     ${EndIf}
     CreateDirectory "$SMPROGRAMS\yt-dlp Desktop"
-    CreateShortCut "$SMPROGRAMS\yt-dlp Desktop\yt-dlp Desktop.lnk" "$INSTDIR\YtDlpDesktop.exe"
+    CreateShortCut "$SMPROGRAMS\yt-dlp Desktop\yt-dlp Desktop.lnk" "$INSTDIR\yt-dlp-desktop.exe"
     WriteRegStr HKCU "${UNINSTALL_KEY}" "DisplayName" "yt-dlp Desktop"
     WriteRegStr HKCU "${UNINSTALL_KEY}" "DisplayVersion" "${VERSION}"
     WriteRegStr HKCU "${UNINSTALL_KEY}" "InstallLocation" "$INSTDIR"
-    WriteRegStr HKCU "${UNINSTALL_KEY}" "DisplayIcon" "$INSTDIR\YtDlpDesktop.exe"
+    WriteRegStr HKCU "${UNINSTALL_KEY}" "DisplayIcon" "$INSTDIR\yt-dlp-desktop.exe"
     WriteRegStr HKCU "${UNINSTALL_KEY}" "UninstallString" '$\"$INSTDIR\Uninstall.exe$\"'
     WriteRegDWORD HKCU "${UNINSTALL_KEY}" "NoModify" 1
     WriteRegDWORD HKCU "${UNINSTALL_KEY}" "NoRepair" 1
@@ -111,9 +116,9 @@ Section "Uninstall"
     SetShellVarContext current
     ReadINIStr $Isolated "$INSTDIR\installed-components.ini" "Install" "Isolated"
     ClearErrors
-    Delete "$INSTDIR\YtDlpDesktop.exe"
+    Delete "$INSTDIR\yt-dlp-desktop.exe"
     ${If} ${Errors}
-        MessageBox MB_OK|MB_ICONSTOP "Закройте yt-dlp Desktop и повторите удаление." /SD IDOK
+        MessageBox MB_OK|MB_ICONSTOP "Закрываем «yt-dlp Desktop» и повторите удаление." /SD IDOK
         SetErrorLevel 1
         Abort
     ${EndIf}

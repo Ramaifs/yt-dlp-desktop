@@ -1,3 +1,4 @@
+"""Exercise installation and uninstall in isolated folders without shell registration."""
 import argparse
 import hashlib
 import json
@@ -23,6 +24,12 @@ def main():
         media = destination / "Music" / "keep.txt"
         media.parent.mkdir()
         media.write_text("user media fixture", "utf-8")
+        new_settings = destination / "AppData/settings.json"
+        new_settings.parent.mkdir()
+        new_settings.write_text('{"Theme":"Light"}', "utf-8")
+        new_media = destination / "UserOutput/Video/keep.txt"
+        new_media.parent.mkdir(parents=True)
+        new_media.write_text("new user media fixture", "utf-8")
         subprocess.run([str(args.installer.resolve()), "/S", "/ISOLATED", f"/DEPENDENCIES={mode}", f"/D={destination}"], check=True, timeout=180)
         for filename, expected in manifest.items():
             installed = destination / filename
@@ -38,7 +45,9 @@ def main():
         subprocess.run([str(destination / "Uninstall.exe"), "/S", f"_?={destination}"], check=True, timeout=120)
         assert settings.read_text("utf-8") == '{"Theme":"Dark"}'
         assert media.read_text("utf-8") == "user media fixture"
-        assert not (destination / "YtDlpDesktop.exe").exists()
+        assert new_settings.read_text("utf-8") == '{"Theme":"Light"}'
+        assert new_media.read_text("utf-8") == "new user media fixture"
+        assert not (destination / "yt-dlp-desktop.exe").exists()
         assert not (destination / "tools/yt-dlp/yt-dlp.exe").exists()
         checks.append(f"PASS {mode}: payload hashes, component selection, uninstall, settings and media preserved")
         print(checks[-1], flush=True)

@@ -1,0 +1,10 @@
+Deletion/
+deletion/
+**/Deletion/**
+**/deletion/**
+builds/
+src/bin/
+src/obj/
+tests/bin/
+tests/obj/
+**/__pycache__/

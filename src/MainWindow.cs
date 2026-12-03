@@ -13,6 +13,9 @@ namespace YtDlpDesktop;
 
 public sealed class MainWindow : Window
 {
+    private readonly TabItem helpTab = new() { Header = "Помощь" };
+    private HelpPage helpPage = null!;
+    private FrameworkElement? cookieSection;
     private readonly Settings settings;
     private readonly DownloadQueue queue;
     private readonly TextBox url = new();
@@ -21,6 +24,11 @@ public sealed class MainWindow : Window
     private readonly TextBox audioDirectory = new();
     private readonly ComboBox downloadMode = new() { ItemsSource = new[] { "Видео со звуком", "Только видео без звука", "Только аудио", "Видео и аудио отдельно" }, SelectedIndex = 0 };
     private readonly ComboBox preset = new();
+    private readonly ComboBox outputFormat = new() { ItemsSource = Conversion.VideoFormats, SelectedIndex = 0 };
+    private readonly ComboBox separateAudioFormat = new() { ItemsSource = Conversion.AudioFormats, SelectedIndex = 0, Visibility = Visibility.Collapsed, ToolTip = "Формат отдельного аудиофайла" };
+    private readonly ComboBox encoder = new() { ItemsSource = Conversion.EncoderChoices(""), SelectedIndex = 0 };
+    private readonly CheckBox metadata = new() { Content = "Добавлять метаданные источника", IsChecked = true };
+    private readonly CheckBox cover = new() { Content = "Добавлять обложку (MP3, M4A, FLAC)", IsChecked = false };
     private readonly ComboBox videoFormat = new() { MinWidth = 200 };
     private readonly ComboBox audioFormat = new() { MinWidth = 200 };
     private readonly TextBox section = new() { Text = "00:00:15-00:00:25" };
@@ -76,12 +84,12 @@ public sealed class MainWindow : Window
 
     public MainWindow()
     {
-        Title = "yt-dlp Desktop 1.3.1";
-        Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("/YtDlpDesktop;component/Theme.xaml", UriKind.Relative) });
+        Title = "yt-dlp Desktop 1.5.0";
+        Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("/yt-dlp-desktop;component/Theme.xaml", UriKind.Relative) });
         Width = 1120; Height = 860; MinWidth = 940; MinHeight = 650;
         FontFamily = new FontFamily("Segoe UI"); FontSize = 14;
         Background = new SolidColorBrush(Color.FromRgb(246, 248, 247));
-        Icon = (ImageSource)FindResource("AppLogo");
+        Icon = BitmapFrame.Create(new Uri("pack://application:,,,/yt-dlp-desktop;component/Assets/App.ico"));
         try { settings = Settings.Load(); }
         catch (Exception error) { settings = new(); MessageBox.Show("Настройки не загружены. " + error.Message); }
         preset.ItemsSource = Presets.Choices(settings.AdvancedSettings).ToArray(); preset.SelectedIndex = 0;
@@ -95,11 +103,16 @@ public sealed class MainWindow : Window
         videoDirectory.Text = settings.VideoPath; audioDirectory.Text = settings.AudioPath;
         Content = tabs;
         var download = Page(tabs, "Загрузка");
-        Help(download, "Как скачать видео или аудио", "Вставьте ссылку и дождитесь предпросмотра. Выберите формат и режим, проверьте папки и добавьте задание в очередь. Пример — MP4 и «Видео со звуком» для обычного видео, MP3 для музыки. Для плейлиста нажмите «Выбрать с плейлиста».");
         var linkCard = Card(download, "Скачать видео или аудио");
-        url.Tag = "Вставьте ссылку на видео или плейлист";
+        url.Tag = "Ссылка на видео или плейлист";
         url.FontSize = 16;
         linkCard.Children.Add(url);
+        Label(linkCard, "YouTube, TikTok, YouTube Music и другие сайты, поддерживаемые yt-dlp.");
+        var instructionLinks = Row(linkCard);
+        HelpLink(instructionLinks, "Как скачивать", "download");
+        HelpLink(instructionLinks, "TikTok", "tiktok");
+        HelpLink(instructionLinks, "Запрашиваются cookies", "cookies");
+        HelpLink(instructionLinks, "Spotify", "spotify");
         var actions = Row(linkCard);
         Primary(Button(actions, "Получить информацию", () => Preview(false)));
         Button(actions, "Вставить ссылку", () => { if (Clipboard.ContainsText()) url.Text = Clipboard.GetText().Trim(); return Task.CompletedTask; });
@@ -113,23 +126,34 @@ public sealed class MainWindow : Window
         linkCard.Children.Add(previewDetails);
         var options = Card(download, "Параметры загрузки");
         Label(options, "Формат"); options.Children.Add(preset);
-        Help(options, "О форматах", "Выберите MP4, MP3 или исходный формат. Доступные варианты качества находятся в «Видеопоток» и «Аудиопоток». Разрешение, частота кадров и размер показываются всегда. Галочка «Дополнительные настройки» открывает диагностику, список форматов, кодеки и ID потоков, а также кнопки команд.");
+        Help(options, "О форматах", "В разделе «Формат» выбираем исходное видео, аудио или фрагмент.\nКонтейнер задаём в разделе «Формат итогового файла».\nКачество источника выбираем в разделах «Видеопоток» и «Аудиопоток».\nДля просмотра ID и кодеков включаем «Дополнительные настройки».");
         options.Children.Add(advanced);
         Label(options, "Что сохранить"); options.Children.Add(downloadMode);
-        Help(options, "Видео и аудио отдельно", "Режим «Только видео без звука» убирает аудиодорожку. «Видео и аудио отдельно» создаёт два задания — немое видео в папке видео и исходную звуковую дорожку в папке аудио. Для MP3 выберите соответствующий формат.");
+        Help(options, "Видео и аудио отдельно", "В разделе «Что сохранить» выбираем нужный режим.\nРежим «Только видео без звука» удаляет аудиодорожку.\nРежим «Видео и аудио отдельно» создаёт два задания.\nФормат отдельного аудио выбираем во втором списке под форматом видео.\nПапки назначаем в разделе «Папки загрузки».");
         var videoLabel = Label(options, "Видеопоток"); options.Children.Add(videoFormat);
-        Help(options, "Как выбрать видеопоток", "Автоматический выбор подходит для обычной загрузки. Для точного качества после предпросмотра выберите поток, например 1920×1080 с кодеком avc1. В режиме без звука аудиодорожка будет удалена даже из потока со встроенным звуком.");
+        Help(options, "Как выбрать видеопоток", "Дожидаемся предпросмотра.\nВ разделе «Видеопоток» выбираем качество источника.\nДля автоматического выбора оставляем первый пункт.\nВ режиме «Только аудио» список видеопотоков зачёркнут и недоступен.");
         var audioLabel = Label(options, "Аудиопоток"); options.Children.Add(audioFormat);
-        Help(options, "Как выбрать аудиопоток", "Автоматически выбирается лучшая доступная звуковая дорожка. В списке можно выбрать точный поток, например m4a / mp4a. Формат MP3 задаётся общим пресетом выше. Для раздельной загрузки аудио сохраняется в своей папке.");
+        Help(options, "Как выбрать аудиопоток", "В разделе «Аудиопоток» выбираем исходную звуковую дорожку.\nДля автоматического выбора оставляем первый пункт.\nВ режиме «Только видео без звука» список аудиопотоков зачёркнут и недоступен.");
+        HelpLink(options, "Подробнее о выборе исходных потоков", "streams");
+        Label(options, "Формат итогового файла"); options.Children.Add(outputFormat);
+        options.Children.Add(separateAudioFormat);
+        Label(options, "Кодировщик видео"); options.Children.Add(encoder);
+        options.Children.Add(metadata); options.Children.Add(cover);
+        Help(options, "Преобразование и кодирование", "Выбираем контейнер в разделе «Формат итогового файла».\nДля видео выбираем кодировщик.\nH.264 подходит для совместимости.\nH.265 и AV1 позволяют уменьшить размер.\nVP9 доступен для WebM.\nNVENC использует NVIDIA, QSV использует Intel, AMF использует AMD.\nАппаратные варианты требуют совместимой видеокарты и драйвера.\nДля сохранения без преобразования выбираем «Исходный» и «Автоматически».\nВключаем «Добавлять метаданные источника» для переноса доступных названия, автора и описания.\nИсходное качество не повышается при преобразовании.");
+        HelpLink(options, "Подробнее о форматах, кодировщиках и метаданных", "formats");
+        outputFormat.SelectionChanged += (_, _) => { encoder.ItemsSource = Conversion.EncoderChoices(OutputExtension); encoder.SelectedIndex = 0; UpdateEstimate(); };
+        encoder.SelectionChanged += (_, _) => UpdateEstimate();
         ResetFormats();
         options.Children.Add(outputSize);
         section.Tag = "00:00:15-00:00:25";
         options.Children.Add(fragmentLabel); options.Children.Add(section);
-        void ShowFragment() { fragmentLabel.Visibility = section.Visibility = SelectedPreset == 5 ? Visibility.Visible : Visibility.Collapsed; }
+        void ShowFragment() { fragmentLabel.Visibility = section.Visibility = SelectedPreset is 5 or 8 ? Visibility.Visible : Visibility.Collapsed; }
         preset.SelectionChanged += (_, _) => {
             if (changingFormats) return;
             ShowFragment();
-            downloadMode.SelectedIndex = SelectedPreset is 2 or 3 or 4 ? 2 : 0;
+            downloadMode.SelectedIndex = SelectedPreset is 2 or 3 or 4 or 8 ? 2 : 0;
+            outputFormat.IsEnabled = SelectedPreset != 8;
+            if (SelectedPreset == 8) outputFormat.SelectedItem = "mp3";
             RefreshStreams();
         };
         videoFormat.SelectionChanged += (_, _) => { if (!changingFormats) UpdateEstimate(); };
@@ -137,11 +161,18 @@ public sealed class MainWindow : Window
         section.TextChanged += (_, _) => UpdateEstimate();
         downloadMode.SelectionChanged += (_, _) => {
             var requested = downloadMode.SelectedIndex;
-            if (requested is 0 or 1 && SelectedPreset is 2 or 3 or 4) { SelectPreset(0); downloadMode.SelectedIndex = requested; }
+            if (requested == 3 && SelectedPreset == 8) { SelectPreset(1); downloadMode.SelectedIndex = requested; }
+            if (requested is 0 or 1 && SelectedPreset is 2 or 3 or 4 or 8) { SelectPreset(1); downloadMode.SelectedIndex = requested; }
             videoFormat.IsEnabled = downloadMode.SelectedIndex != 2;
             audioFormat.IsEnabled = downloadMode.SelectedIndex != 1;
-            videoLabel.TextDecorations = videoFormat.IsEnabled ? null : TextDecorations.Strikethrough;
-            audioLabel.TextDecorations = audioFormat.IsEnabled ? null : TextDecorations.Strikethrough;
+            SetStreamTemplate(videoFormat, !videoFormat.IsEnabled);
+            SetStreamTemplate(audioFormat, !audioFormat.IsEnabled);
+            var previous = OutputExtension;
+            outputFormat.ItemsSource = downloadMode.SelectedIndex == 2 ? Conversion.AudioFormats : Conversion.VideoFormats;
+            outputFormat.SelectedItem = ((string[])outputFormat.ItemsSource).Contains(previous) ? previous : "Исходный";
+            if (SelectedPreset == 8) outputFormat.SelectedItem = "mp3";
+            encoder.IsEnabled = downloadMode.SelectedIndex != 2;
+            separateAudioFormat.Visibility = downloadMode.SelectedIndex == 3 ? Visibility.Visible : Visibility.Collapsed;
             UpdateEstimate();
         };
         ShowFragment();
@@ -171,7 +202,7 @@ public sealed class MainWindow : Window
         advanced.Checked += (_, _) => ApplyAdvanced(); advanced.Unchecked += (_, _) => ApplyAdvanced();
         ApplyAdvanced(save: false);
         var commands = Card(Page(tabs, "Команды"), "Свои команды");
-        Help(commands, "Инструкция и пример команды", "Введите аргументы или полную строку yt-dlp. Отдельный аргумент URL подставляет ссылку из «Загрузка». Пример — yt-dlp -f bestaudio -x --audio-format mp3 -P \"./Music\" URL. Выберите рабочую папку для относительных путей. Команды с конвейерами оболочки не поддерживаются.");
+        HelpLink(commands, "Подробная инструкция по своим командам", "commands");
         Label(commands, "Рабочая папка команды"); commands.Children.Add(working);
         Button(commands, "Выбрать рабочую папку", () => { ChooseFolder(working); return Task.CompletedTask; });
         Label(commands, "Аргументы или полная команда yt-dlp. Маркер URL заменяется текущей ссылкой. Кавычки обрабатываются по правилам Windows.");
@@ -194,8 +225,12 @@ public sealed class MainWindow : Window
             settings.PlaylistPageSize = count; settings.Save(); return Task.CompletedTask;
         });
         var cookies = Card(settingsPage, "Cookies и доступ к видео");
-        Help(cookies, "Когда нужны Cookies", "Если сайт требует входа, откройте ссылку в браузере и пройдите проверку. Нажмите «Найти профили», выберите браузер и профиль или укажите cookies.txt в формате Netscape. Пример — выбрать Firefox и профиль default-release, затем повторить предпросмотр. После изменения источника повторите задание в очереди.");
-        Label(cookies, "Источник применяется к новым заданиям и предпросмотру. После изменения нажмите «Получить информацию» или повторите задание.");
+        cookieSection = cookies;
+        var cookieLinks = Row(cookies);
+        HelpLink(cookieLinks, "Когда нужны cookies", "cookies");
+        HelpLink(cookieLinks, "Профиль браузера", "cookies-profile");
+        HelpLink(cookieLinks, "Экспорт cookies.txt", "cookies-file");
+        Label(cookies, "После выбора источника возвращаемся в «Загрузка» и нажимаем «Получить информацию».\nДля задания с ошибкой используем «Повторить с текущими cookies» в разделе «Очередь».");
         Label(cookies, "Браузер"); cookies.Children.Add(browser);
         Label(cookies, "Найденный профиль"); cookies.Children.Add(profiles);
         Label(cookies, "Папка профиля"); cookies.Children.Add(profile);
@@ -209,11 +244,16 @@ public sealed class MainWindow : Window
             if (dialog.ShowDialog() == true) { Cookies.Normalize(File.ReadAllText(dialog.FileName)); cookieFile = dialog.FileName; cookieLabel.Text = dialog.FileName; }
             return Task.CompletedTask;
         });
+        Button(cookies, "Использовать выбранный профиль", () => {
+            if (browser.SelectedIndex <= 0) throw new ArgumentException("Сначала выбираем браузер и его профиль в полях выше.");
+            cookieFile = "";
+            cookieLabel.Text = "Источник cookies: профиль " + browser.SelectedItem + (profile.Text.Length > 0 ? " · " + profile.Text : " · по умолчанию");
+            return Task.CompletedTask;
+        });
         cookies.Children.Add(cookieLabel);
-        Label(cookies, "Для неподдерживаемого браузера откройте youtube.com и пройдите вход или проверку. Экспортируйте локально cookies только этого сайта в формате Netscape, затем выберите cookies.txt. Файл содержит данные входа, храните его у себя. Приложение передаёт временную копию и удаляет её после операции.");
-        Button(cookies, "Инструкция yt-dlp по экспорту YouTube cookies", () => { Open("https://github.com/yt-dlp/yt-dlp/wiki/Extractors#exporting-youtube-cookies"); return Task.CompletedTask; });
+        Label(cookies, "При выборе файла его путь появляется под кнопками.\nДля возврата к профилю нажимаем «Использовать выбранный профиль».");
         var queuePage = Card(Page(tabs, "Очередь"), "Очередь загрузок");
-        Help(queuePage, "Как пользоваться очередью", "Задания выполняются последовательно. Выделите задание, чтобы увидеть журнал, отменить его, повторить с текущими Cookies или открыть результат. Пример — после ошибки входа выберите другой источник Cookies в настройках и нажмите «Повторить с текущими cookies». Для раздельного режима появятся два задания.");
+        HelpLink(queuePage, "Как пользоваться очередью и найти готовые файлы", "queue");
         jobs.Columns.Add(new DataGridTextColumn { Header = "Задание", Binding = new Binding(nameof(DownloadJob.Name)), Width = new DataGridLength(1, DataGridLengthUnitType.Star) });
         jobs.Columns.Add(new DataGridTextColumn { Header = "Состояние / прогресс", Binding = new Binding(nameof(DownloadJob.Status)), Width = 320 });
         jobs.ItemsSource = queue.Jobs; queuePage.Children.Add(jobs);
@@ -226,6 +266,12 @@ public sealed class MainWindow : Window
         }));
         Button(jobActions, "Открыть результат", () => {
             if (jobs.SelectedItem is DownloadJob job) { var file = job.Files.LastOrDefault(File.Exists); if (file != null) Open(file); else Open(job.WorkingDirectory); }
+            return Task.CompletedTask;
+        });
+        Button(jobActions, "Открыть папки результатов", () => {
+            var selected = jobs.SelectedItems.Cast<DownloadJob>().ToArray();
+            foreach (var folder in selected.SelectMany(job => job.Files).Where(File.Exists).Select(Path.GetDirectoryName).Distinct())
+                if (folder != null) Open(folder);
             return Task.CompletedTask;
         });
         queuePage.Children.Add(log);
@@ -244,6 +290,9 @@ public sealed class MainWindow : Window
         // Keep the settings section first, and Cookies immediately below it.
         var toolsCard = (UIElement)tools.Parent; settingsPage.Children.Remove(toolsCard); settingsPage.Children.Insert(0, toolsCard);
         var queueTab = tabs.Items[3]; tabs.Items.RemoveAt(3); tabs.Items.Insert(1, queueTab);
+        helpPage = new HelpPage(NavigateFromHelp);
+        helpTab.Content = helpPage;
+        tabs.Items.Add(helpTab);
         toolStatus.LineHeight = 28; tools.Children.Add(toolStatus);
         foreach (var name in new[] { "yt-dlp", "ffmpeg", "ffprobe", "deno" })
         {
@@ -266,8 +315,8 @@ public sealed class MainWindow : Window
         }
         Button(tools, "Проверить версии", CheckTools);
         Button(tools, "Обновить комплектный yt-dlp", UpdateYtDlp);
-        Label(tools, "Чтобы добавить отсутствующие компоненты, запустите установщик и отметьте yt-dlp, FFmpeg или Deno. Они распакуются из EXE. Можно указать собственные утилиты. FFmpeg и ffprobe выбираются вместе из одной папки.");
-        Label(tools, "Настройки и команды хранятся в settings.json рядом с приложением. Оформление адаптировано из imsyy/yt-dlp-gui, лицензия MIT.");
+        HelpLink(tools, "Как настроить компоненты и обновления", "tools");
+        Label(tools, "Настройки и команды хранятся в «AppData/settings.json». Оформление адаптировано из imsyy/yt-dlp-gui, лицензия MIT.");
         url.TextChanged += (_, _) => { if (!updating) _ = Preview(false, debounce: true); };
         url.KeyDown += async (_, e) => { if (e.Key == System.Windows.Input.Key.Enter) { e.Handled = true; await Preview(false); } };
         Loaded += async (_, _) => await CheckTools();
@@ -321,6 +370,36 @@ public sealed class MainWindow : Window
         content.SetResourceReference(TextBlock.ForegroundProperty, "Muted");
         parent.Children.Add(new Expander { Header = heading, Content = content, Margin = new Thickness(0, 0, 0, 12) });
     }
+    private void ShowHelp(string id)
+    {
+        helpPage.ShowArticle(id);
+        helpTab.IsSelected = true;
+    }
+    private void NavigateFromHelp(string target)
+    {
+        tabs.SelectedIndex = target == "app:cookies" ? 3 : 0;
+        if (target == "app:cookies" && cookieSection != null)
+            _ = Dispatcher.BeginInvoke(new Action(() => {
+                UpdateLayout();
+                var scroll = (ScrollViewer)((TabItem)tabs.Items[3]).Content;
+                var top = cookieSection.TransformToAncestor((FrameworkElement)scroll.Content).Transform(new Point()).Y;
+                scroll.ScrollToVerticalOffset(Math.Max(0, top - 20));
+            }));
+    }
+    private void HelpLink(Panel parent, string label, string id)
+    {
+        var link = Button(parent, label, () => { ShowHelp(id); return Task.CompletedTask; });
+        link.Content = new TextBlock { Text = label, TextDecorations = TextDecorations.Underline };
+        ((TextBlock)link.Content).SetResourceReference(TextBlock.ForegroundProperty, "Accent");
+        link.Tag = "help:" + id;
+        link.Padding = new Thickness(0, 4, 0, 4);
+        link.Margin = new Thickness(0, 0, 18, 8);
+        link.MinHeight = 28;
+        link.BorderThickness = new Thickness(0);
+        link.Background = Brushes.Transparent;
+        link.SetResourceReference(ForegroundProperty, "Accent");
+        System.Windows.Automation.AutomationProperties.SetName(link, label);
+    }
     private static void ChooseFolder(TextBox target)
     {
         var dialog = new OpenFolderDialog(); if (dialog.ShowDialog() == true) target.Text = dialog.FolderName;
@@ -359,6 +438,8 @@ public sealed class MainWindow : Window
     {
         if (!Uri.TryCreate(url.Text.Trim(), UriKind.Absolute, out var value) || value.Scheme is not ("http" or "https"))
             throw new ArgumentException("Вставьте ссылку HTTP или HTTPS.");
+        if (value.Host.Equals("open.spotify.com", StringComparison.OrdinalIgnoreCase))
+            throw new ArgumentException("Spotify пока не подключён.\nДля импорта каталога требуется OAuth PKCE.\nОфициальный API не предоставляет скачивание треков.\nОткрываем «Помощь» и инструкцию «Spotify».");
         return value.AbsoluteUri;
     }
     private string DirectoryPath()
@@ -390,11 +471,11 @@ public sealed class MainWindow : Window
         try
         {
             preset.ItemsSource = Presets.Choices(settings.AdvancedSettings).ToArray();
-            SelectPreset(!settings.AdvancedSettings && code >= 6 ? 0 : code);
+            SelectPreset(!settings.AdvancedSettings && code is 6 or 7 ? 1 : code);
         }
         finally { changingFormats = false; }
         foreach (var control in advancedControls) control.Visibility = settings.AdvancedSettings ? Visibility.Visible : Visibility.Collapsed;
-        fragmentLabel.Visibility = section.Visibility = SelectedPreset == 5 ? Visibility.Visible : Visibility.Collapsed;
+        fragmentLabel.Visibility = section.Visibility = SelectedPreset is 5 or 8 ? Visibility.Visible : Visibility.Collapsed;
         RefreshStreams();
         if (save) SaveFormSettings();
     }
@@ -435,17 +516,17 @@ public sealed class MainWindow : Window
     private void UpdateEstimate()
     {
         var mode = (DownloadMode)Math.Max(0, downloadMode.SelectedIndex);
-        if (SelectedPreset >= 6) { outputSize.Text = "Информационная операция — файл не создаётся."; return; }
-        if (SelectedPreset is 2 or 3 or 4 && mode != DownloadMode.Separate) mode = DownloadMode.AudioOnly;
+        if (SelectedPreset is 6 or 7) { outputSize.Text = "Информационная операция — файл не создаётся."; return; }
+        if (SelectedPreset is 2 or 3 or 4 or 8 && mode != DownloadMode.Separate) mode = DownloadMode.AudioOnly;
         var size = MediaPreview.CombinedSize(videoFormat.SelectedItem as FormatChoice, audioFormat.SelectedItem as FormatChoice, mode);
         var bytes = size.Bytes;
         var suffix = playlistMode ? " · для текущего трека; общий размер плейлиста неизвестен" : "";
-        if (SelectedPreset is 3 or 4)
+        if (OutputExtension.Length > 0 || (encoder.SelectedIndex > 0))
         {
             outputSize.Text = "Размер результата: неизвестен до преобразования в MP3 (переменный битрейт). Исходные потоки: " + MediaPreview.Size(bytes, true) + suffix;
             return;
         }
-        if (SelectedPreset == 5)
+        if (SelectedPreset is 5 or 8)
         {
             var times = section.Text.Split('-');
             if (times.Length != 2 || !TimeSpan.TryParse(times[0], out var begin) || !TimeSpan.TryParse(times[1], out var end) || begin < TimeSpan.Zero || end <= begin || mediaDuration is not > 0)
@@ -453,6 +534,14 @@ public sealed class MainWindow : Window
             bytes *= Math.Clamp((Math.Min(end.TotalSeconds, mediaDuration.Value) - begin.TotalSeconds) / mediaDuration.Value, 0, 1);
         }
         outputSize.Text = "Размер результата по параметрам: " + MediaPreview.Size(bytes, true) + suffix;
+    }
+    private string OutputExtension => outputFormat.SelectedItem is string value && value != "Исходный" ? value : "";
+    private static void SetStreamTemplate(ComboBox combo, bool strike)
+    {
+        var text = new FrameworkElementFactory(typeof(TextBlock));
+        text.SetBinding(TextBlock.TextProperty, new Binding("Label"));
+        if (strike) text.SetValue(TextBlock.TextDecorationsProperty, TextDecorations.Strikethrough);
+        combo.ItemTemplate = new DataTemplate { VisualTree = text };
     }
     private void RememberTrackFormats()
     {
@@ -474,6 +563,8 @@ public sealed class MainWindow : Window
     }
     private List<string> FormArguments(string link)
     {
+        if (OutputExtension.Length > 0 || encoder.SelectedIndex > 0 || cover.IsChecked == true)
+            throw new InvalidOperationException("Для преобразования используем «Добавить в очередь».\nПриложение выполняет загрузку и преобразование отдельными шагами.");
         var commands = FormCommands(link);
         if (commands.Count > 1) throw new InvalidOperationException("Выбрано несколько заданий. Нажмите «Добавить в очередь». Для копирования одной команды выберите один трек и обычный режим видео или аудио.");
         if (commands[0].RemoveAudio) throw new InvalidOperationException("Для сохранения видео без звука нажмите «Добавить в очередь». Аудиодорожка удаляется приложением после загрузки.");
@@ -486,11 +577,22 @@ public sealed class MainWindow : Window
         {
             var commands = FormCommands(ValidatedUrl());
             var directory = AppContext.BaseDirectory; var cookies = CookieSelection();
+            var extension = OutputExtension;
+            if (cover.IsChecked == true && downloadMode.SelectedIndex != 2) throw new ArgumentException("Обложку добавляем в режиме «Только аудио».");
+            if (cover.IsChecked == true && extension is not ("mp3" or "m4a" or "flac"))
+                throw new ArgumentException("Для обложки выбираем MP3, M4A или FLAC.");
             SaveFormSettings();
             foreach (var command in commands)
+            {
+                var audioOnly = downloadMode.SelectedIndex == 2 || command.Label.EndsWith("Аудио отдельно");
+                var targetFormat = downloadMode.SelectedIndex == 3 && audioOnly ? separateAudioFormat.SelectedIndex > 0 ? (string)separateAudioFormat.SelectedItem : "" : extension;
+                if (cover.IsChecked == true)
+                    command.Arguments.InsertRange(command.Arguments.IndexOf("--"), ["-x", "--audio-format", extension, "--audio-quality", "0", "--embed-thumbnail", "--convert-thumbnails", "jpg"]);
                 queue.Add(new DownloadJob { Name = (title.Text.Length > 0 ? title.Text : url.Text) + " · " + command.Label,
-                    Executable = settings.Tool("yt-dlp"), Arguments = ToolArguments().Concat(command.Arguments).ToArray(), WorkingDirectory = directory, Cookies = cookies,
-                    RemoveAudio = command.RemoveAudio, FfmpegExecutable = settings.Tool("ffmpeg") });
+                    Executable = settings.Tool("yt-dlp"), Arguments = ToolArguments().Concat(metadata.IsChecked == true ? new[] { "--add-metadata" } : new[] { "--no-embed-metadata" }).Concat(command.Arguments).ToArray(), WorkingDirectory = directory, Cookies = cookies,
+                    Conversion = SelectedPreset is 6 or 7 ? null : new Conversion(targetFormat, !audioOnly && encoder.SelectedIndex > 0 ? ((EncoderChoice)encoder.SelectedItem).Id : "", audioOnly, command.RemoveAudio, metadata.IsChecked == true, cover.IsChecked == true), EmbedCover = cover.IsChecked == true,
+                    RemoveAudio = false, AllowTikTokIpv4Retry = true, FfmpegExecutable = settings.Tool("ffmpeg") });
+            }
             jobs.SelectedIndex = queue.Jobs.Count - 1;
             return;
         }
@@ -515,7 +617,7 @@ public sealed class MainWindow : Window
                 if (option.Length == 1) args.RemoveAt(i);
             }
             // Place instrumentation before user arguments so --simulate retains its meaning.
-            args.InsertRange(0, ["--no-simulate", "--newline", "--print", "after_move:GUI_FILE:%(filepath)j"]);
+            args.InsertRange(0, ["--encoding", "utf-8", "--no-simulate", "--newline", "--print", "after_move:GUI_FILE:%(filepath)j"]);
         }
         queue.Add(new DownloadJob { Name = custom ? commandName.Text.Length > 0 ? commandName.Text : "Своя команда" : title.Text.Length > 0 ? title.Text : url.Text,
             Executable = settings.Tool("yt-dlp"), Arguments = ToolArguments().Concat(args).ToArray(), WorkingDirectory = DirectoryPath(), Cookies = source });
@@ -531,6 +633,11 @@ public sealed class MainWindow : Window
         else args.Add("--no-playlist");
         args.AddRange(["--", link]);
         var result = await Runner.Run(settings.Tool("yt-dlp"), args, AppContext.BaseDirectory, null, cancellation);
+        if (SiteNetwork.RetryTikTokIpv4(args, result))
+        {
+            previewStatus.Text = "TikTok: повторяем запрос через IPv4 после таймаута DNS…";
+            result = await Runner.Run(settings.Tool("yt-dlp"), SiteNetwork.WithIpv4(args), AppContext.BaseDirectory, null, cancellation);
+        }
         cancellation.ThrowIfCancellationRequested();
         if (result.ExitCode != 0) throw new InvalidOperationException(Diagnostics.Hint(result.Error) + "\n" + result.Error);
         using var document = JsonDocument.Parse(result.Output);
@@ -610,7 +717,7 @@ public sealed class MainWindow : Window
     }
     private void AppendPlaylist(JsonElement list, int requestedCount)
     {
-        var selectNew = entries.Count == 0 || entries.All(entry => entry.Selected);
+        var selectNew = entries.Count == 0;
         var existing = entries.Select(entry => entry.Index).ToHashSet();
         var index = nextPage;
         foreach (var item in list.EnumerateArray())
@@ -625,6 +732,7 @@ public sealed class MainWindow : Window
                 address = id.Length > 0 && Text(item, "ie_key").StartsWith("Youtube", StringComparison.OrdinalIgnoreCase) ? "https://www.youtube.com/watch?v=" + Uri.EscapeDataString(id) : "";
             }
             if (existing.Add(position)) entries.Add(new PlaylistEntry { Index = position, Url = address, Selected = selectNew && item.ValueKind == JsonValueKind.Object && address.Length > 0, Title = item.ValueKind == JsonValueKind.Object ? Text(item, "title") : "Недоступная позиция" });
+            selectNew = false;
             index++;
         }
         nextPage += requestedCount;

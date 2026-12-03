@@ -1,3 +1,4 @@
+"""Build the portable x64 distribution. Python 3.12+, .NET 10 SDK required."""
 import hashlib
 import json
 import os
@@ -5,7 +6,6 @@ from pathlib import Path
 import shutil
 import subprocess
 import uuid
-import xml.etree.ElementTree as ET
 import urllib.request
 import zipfile
 
@@ -68,7 +68,7 @@ def main():
         if not license_path.exists():
             fetch(license_url, license_path)
 
-    subprocess.run(["dotnet", "publish", str(ROOT / "src/YtDlpDesktop.csproj"), "-c", "Release", "-r", "win-x64", "--self-contained", "true", "-o", str(output)], check=True)
+    subprocess.run(["dotnet", "publish", str(ROOT / "src/YtDlpDesktop.csproj"), "-c", "Release", "-r", "win-x64", "--self-contained", "true", "-p:PublishSingleFile=true", "-p:IncludeNativeLibrariesForSelfExtract=true", "-p:DebugType=None", "-o", str(output)], check=True)
     tools = output / "tools"
     tools.mkdir(exist_ok=True)
     with zipfile.ZipFile(CACHE / "yt-dlp_win.zip") as zipped:
@@ -95,18 +95,30 @@ def main():
         exe = tools / "yt-dlp/yt-dlp.exe" if name == "yt-dlp" else tools / (name + ".exe")
         records[name]["executable_sha256"] = digest(exe)
         records[name]["license_sha256"] = digest(ROOT / "licenses" / (name + ".txt"))
-    runtime = json.loads((output / "YtDlpDesktop.runtimeconfig.json").read_text("utf-8"))
+    runtime = json.loads((ROOT / "src/bin/Release/net10.0-windows/win-x64/yt-dlp-desktop.runtimeconfig.json").read_text("utf-8"))
     records["dotnet"] = {"frameworks": runtime["runtimeOptions"]["includedFrameworks"], "source": "https://github.com/dotnet/runtime", "license": "MIT"}
     LOCK.write_text(json.dumps(records, ensure_ascii=False, indent=2), "utf-8")
     shutil.copy2(LOCK, output / LOCK.name)
     shutil.copytree(ROOT / "licenses", output / "licenses", dirs_exist_ok=True)
     shutil.copytree(ROOT / "docs", output / "docs", dirs_exist_ok=True)
+    for folder in ("AppData", "UserOutput/Music", "UserOutput/Video"):
+        (output / folder).mkdir(parents=True, exist_ok=True)
     manifest = {str(path.relative_to(output)).replace("\\", "/"): digest(path)
                 for path in output.rglob("*") if path.is_file() and path.name != "distribution-files.json"}
     (output / "distribution-files.json").write_text(json.dumps(manifest, indent=2), "utf-8")
+    backup = None
+    if OUT.exists():
+        backup = ROOT / "builds" / ("previous-" + uuid.uuid4().hex[:8])
+        OUT.rename(backup)
     shutil.copytree(output, OUT, dirs_exist_ok=True)
-    version = ET.parse(ROOT / "src/YtDlpDesktop.csproj").findtext(".//Version")
-    archive = ROOT / "builds" / f"yt-dlp-desktop-{version}-win-x64"
+    if backup:
+        for name in ("AppData", "settings.json", "Music", "Video", "UserOutput"):
+            if (backup / name).exists():
+                if (backup / name).is_dir():
+                    shutil.copytree(backup / name, OUT / name, dirs_exist_ok=True)
+                else:
+                    shutil.copy2(backup / name, OUT / name)
+    archive = ROOT / "builds" / "yt-dlp-desktop-win-x64"
     shutil.make_archive(str(archive), "zip", output)
     print("Created", str(archive) + ".zip", flush=True)
 
